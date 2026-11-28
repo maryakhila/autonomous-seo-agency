@@ -345,6 +345,105 @@ elif page == "Lead Generation":
 
 
 # =====================================================
+# WEBSITE SEO AUDIT
+# =====================================================
+
+elif page == "Website SEO Audit":
+    st.subheader("🌐 Real Website SEO Audit")
+    st.write(
+        "Crawl website pages and identify basic on-page SEO issues."
+    )
+
+    with st.form("website_audit_form"):
+        website_url = st.text_input(
+            "Website URL",
+            placeholder="https://example.com",
+        )
+        max_pages = st.slider(
+            "Maximum pages to crawl",
+            min_value=1,
+            max_value=20,
+            value=5,
+        )
+        audit_clicked = st.form_submit_button(
+            "Start Website Audit",
+            use_container_width=True,
+        )
+
+    if audit_clicked:
+        if not website_url.strip():
+            st.error("Please enter a website URL.")
+        else:
+            st.warning(
+                "Only crawl websites you own or have permission to audit. "
+                "The current crawler is a basic prototype, not yet "
+                "hardened against unsafe URLs or all robots.txt restrictions."
+            )
+
+            try:
+                with st.spinner("Crawling website pages..."):
+                    audit = audit_website(
+                        website_url.strip(),
+                        max_pages=max_pages,
+                    )
+
+                st.session_state["website_audit_result"] = audit
+
+            except Exception as error:
+                st.error(f"Website audit failed: {error}")
+
+    audit = st.session_state.get("website_audit_result")
+
+    if audit:
+        st.divider()
+        st.subheader("Website Audit Results")
+
+        st.metric("Pages crawled", audit["pages_crawled"])
+
+        results = audit["results"]
+
+        total_issues = sum(
+            len(page.get("issues", []))
+            for page in results
+        )
+
+        st.metric("Issues detected", total_issues)
+
+        for index, page in enumerate(results, start=1):
+            with st.expander(
+                f"Page {index}: {page['url']}"
+            ):
+                st.write("HTTP Status:", page["status_code"])
+                st.write("Title:", page["title"] or "Missing")
+                st.write(
+                    "Meta Description:",
+                    page["meta_description"] or "Missing",
+                )
+                st.write("H1 count:", page["h1_count"])
+                st.write("H2 count:", page["h2_count"])
+                st.write(
+                    "Images missing alt:",
+                    page["images_missing_alt"],
+                )
+                st.write("Internal links:", page["internal_links"])
+
+                if page["issues"]:
+                    st.error("Issues found:")
+                    for issue in page["issues"]:
+                        st.write(f"- {issue}")
+                else:
+                    st.success("No basic SEO issues detected.")
+
+        report_df = pd.DataFrame(results)
+
+        st.download_button(
+            "Download SEO Audit CSV",
+            report_df.to_csv(index=False).encode("utf-8"),
+            "website_seo_audit.csv",
+            "text/csv",
+        )
+
+# =====================================================
 # TASK ASSIGNMENT
 # =====================================================
 
