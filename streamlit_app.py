@@ -14,7 +14,7 @@ from email_report import build_daily_report, send_daily_report
 from agent_runner import EMPLOYEES
 from task_execution import execute_task
 from lead_generator import analyze_seo_lead
-
+from website_crawler import audit_website
 
 st.set_page_config(
     page_title="Autonomous SEO Agency | Boss Command Center",
