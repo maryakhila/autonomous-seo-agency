@@ -18,7 +18,7 @@ HEADERS = {
 TIMEOUT = 10
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MIN_REQUEST_DELAY = 1.0
-
+last_request_time = 0.0
 
 def validate_public_url(url):
     """Allow only public HTTP/HTTPS destinations."""
