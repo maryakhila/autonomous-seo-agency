@@ -83,6 +83,7 @@ with st.sidebar:
         [
             "Agency Overview",
             "Lead Generation",
+            "Website SEO Audit",
             "Task Assignment",
             "Live Task Board",
             "Reports & KPIs",
