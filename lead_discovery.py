@@ -81,7 +81,7 @@ def discover_businesses(city, country, niche="Any", max_results=30):
     (
         {tag_queries}
     );
-    out center tags {max_results};
+    out center tags;
     """
 
     response = requests.post(
