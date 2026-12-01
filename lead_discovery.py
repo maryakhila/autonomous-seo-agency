@@ -23,15 +23,14 @@ BUSINESS_TAGS = [
 ]
 
 
+
 def find_location(city, country):
-    """Find a location's bounding box."""
+    """Find a location bounding box using Photon."""
 
     response = requests.get(
-        NOMINATIM_URL,
+        PHOTON_URL,
         params={
-            "city": city,
-            "country": country,
-            "format": "jsonv2",
+            "q": f"{city}, {country}",
             "limit": 1,
         },
         headers=HEADERS,
@@ -40,24 +39,38 @@ def find_location(city, country):
     response.raise_for_status()
 
     try:
-        places = response.json()
+        data = response.json()
     except ValueError:
         raise RuntimeError(
             f"Location API error. HTTP {response.status_code}: "
             f"{response.text[:300]}"
         )
 
-    if not places:
+    features = data.get("features", [])
+
+    if not features:
         raise ValueError("Location not found.")
 
-    box = places[0]["boundingbox"]
+    properties = features[0].get("properties", {})
+    extent = properties.get("extent")
+
+    if extent and len(extent) == 4:
+        west, south, east, north = extent
+    else:
+        coordinates = features[0]["geometry"]["coordinates"]
+        longitude, latitude = coordinates
+        south = latitude - 0.05
+        north = latitude + 0.05
+        west = longitude - 0.05
+        east = longitude + 0.05
 
     return {
-        "south": float(box[0]),
-        "north": float(box[1]),
-        "west": float(box[2]),
-        "east": float(box[3]),
+        "south": float(south),
+        "north": float(north),
+        "west": float(west),
+        "east": float(east),
     }
+
 
 
 def discover_businesses(city, country, niche="Any", max_results=30):
