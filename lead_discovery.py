@@ -23,7 +23,6 @@ BUSINESS_TAGS = [
 ]
 
 
-
 def find_location(city, country):
     """Find a location bounding box using Photon."""
 
@@ -51,14 +50,17 @@ def find_location(city, country):
     if not features:
         raise ValueError("Location not found.")
 
-    properties = features[0].get("properties", {})
+    feature = features[0]
+    properties = feature.get("properties", {})
     extent = properties.get("extent")
 
     if extent and len(extent) == 4:
         west, south, east, north = extent
     else:
-        coordinates = features[0]["geometry"]["coordinates"]
+        coordinates = feature["geometry"]["coordinates"]
         longitude, latitude = coordinates
+
+        # Fallback search area around the location
         south = latitude - 0.05
         north = latitude + 0.05
         west = longitude - 0.05
@@ -72,9 +74,8 @@ def find_location(city, country):
     }
 
 
-
 def discover_businesses(city, country, niche="Any", max_results=30):
-    """Discover named businesses in a city using OpenStreetMap."""
+    """Discover named businesses using OpenStreetMap."""
 
     if not city.strip() or not country.strip():
         raise ValueError("City and country are required.")
@@ -103,24 +104,18 @@ def discover_businesses(city, country, niche="Any", max_results=30):
     out center;
     """
 
-  response = requests.post(
-    OVERPASS_URL,
-    data={"data": query},
-    headers=HEADERS,
-    timeout=45,
-)
-
-if response.status_code != 200:
-    raise RuntimeError(
-        f"Overpass API error {response.status_code}: "
-        f"{response.text[:1000]}"
+    response = requests.post(
+        OVERPASS_URL,
+        data={"data": query},
+        headers=HEADERS,
+        timeout=45,
     )
 
-if response.status_code != 200:
-    raise RuntimeError(
-        f"Overpass API error {response.status_code}: "
-        f"{response.text[:1000]}"
-    )
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Overpass API error {response.status_code}: "
+            f"{response.text[:1000]}"
+        )
 
     try:
         elements = response.json().get("elements", [])
@@ -133,7 +128,7 @@ if response.status_code != 200:
     businesses = []
     seen = set()
 
-    niche_filter = niche.strip().lower()
+    niche_filter = (niche or "Any").strip().lower()
 
     for item in elements:
         tags = item.get("tags", {})
@@ -170,7 +165,7 @@ if response.status_code != 200:
         ]
 
         address = ", ".join(
-            part for part in address_parts if part
+            str(part) for part in address_parts if part
         )
 
         key = (name.lower(), website.lower())
