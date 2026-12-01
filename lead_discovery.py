@@ -60,17 +60,21 @@ def find_location(city, country):
         coordinates = feature["geometry"]["coordinates"]
         longitude, latitude = coordinates
 
-        # Fallback search area around the location
+        # Fallback area around the location
         south = latitude - 0.05
         north = latitude + 0.05
         west = longitude - 0.05
         east = longitude + 0.05
 
+    # Normalize coordinate order
+    south, north = sorted([float(south), float(north)])
+    west, east = sorted([float(west), float(east)])
+
     return {
-        "south": float(south),
-        "north": float(north),
-        "west": float(west),
-        "east": float(east),
+        "south": south,
+        "north": north,
+        "west": west,
+        "east": east,
     }
 
 
