@@ -3,7 +3,7 @@
 
 import requests
 
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+PHOTON_URL = "https://photon.komoot.io/api/"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 HEADERS = {
