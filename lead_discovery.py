@@ -39,7 +39,13 @@ def find_location(city, country):
     )
     response.raise_for_status()
 
+    try:
     places = response.json()
+except ValueError:
+    raise RuntimeError(
+        f"Location API error. HTTP {response.status_code}: "
+        f"{response.text[:300]}"
+    )
 
     if not places:
         raise ValueError("Location not found.")
@@ -92,7 +98,13 @@ def discover_businesses(city, country, niche="Any", max_results=30):
     )
     response.raise_for_status()
 
+    try:
     elements = response.json().get("elements", [])
+except ValueError:
+    raise RuntimeError(
+        f"Business search API error. HTTP {response.status_code}: "
+        f"{response.text[:300]}"
+    )
     businesses = []
     seen = set()
 
