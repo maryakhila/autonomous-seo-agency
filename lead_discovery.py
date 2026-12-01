@@ -1,10 +1,17 @@
 
 """Free business discovery using OpenStreetMap."""
 
+import time
 import requests
 
 PHOTON_URL = "https://photon.komoot.io/api/"
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+
+# Free Overpass API servers (automatic fallback)
+OVERPASS_SERVERS = [
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+]
 
 HEADERS = {
     "User-Agent": "PrivateSEOAgency/1.0 (business discovery)"
@@ -33,22 +40,16 @@ def find_location(city, country):
             "limit": 1,
         },
         headers=HEADERS,
-        timeout=20,
+        timeout=25,
     )
-    response.raise_for_status()
 
-    try:
-        data = response.json()
-    except ValueError:
-        raise RuntimeError(
-            f"Location API error. HTTP {response.status_code}: "
-            f"{response.text[:300]}"
-        )
+    response.raise_for_status()
+    data = response.json()
 
     features = data.get("features", [])
 
     if not features:
-        raise ValueError("Location not found.")
+        raise ValueError("Location not found. Check city and country.")
 
     feature = features[0]
     properties = feature.get("properties", {})
@@ -60,15 +61,23 @@ def find_location(city, country):
         coordinates = feature["geometry"]["coordinates"]
         longitude, latitude = coordinates
 
-        # Fallback area around the location
-        south = latitude - 0.05
-        north = latitude + 0.05
-        west = longitude - 0.05
-        east = longitude + 0.05
+        south = latitude - 0.03
+        north = latitude + 0.03
+        west = longitude - 0.03
+        east = longitude + 0.03
 
-    # Normalize coordinate order
     south, north = sorted([float(south), float(north)])
     west, east = sorted([float(west), float(east)])
+
+    # Avoid excessively large search areas
+    if north - south > 0.5 or east - west > 0.5:
+        coordinates = feature["geometry"]["coordinates"]
+        longitude, latitude = coordinates
+
+        south = latitude - 0.03
+        north = latitude + 0.03
+        west = longitude - 0.03
+        east = longitude + 0.03
 
     return {
         "south": south,
@@ -78,11 +87,53 @@ def find_location(city, country):
     }
 
 
+def search_overpass(query):
+    """Try multiple free Overpass servers."""
+
+    errors = []
+
+    for server in OVERPASS_SERVERS:
+        try:
+            response = requests.post(
+                server,
+                data={"data": query},
+                headers=HEADERS,
+                timeout=(15, 75),
+            )
+
+            if response.status_code == 429:
+                errors.append(f"{server}: Rate limited (429)")
+                time.sleep(3)
+                continue
+
+            response.raise_for_status()
+
+            data = response.json()
+
+            return data.get("elements", [])
+
+        except requests.exceptions.RequestException as exc:
+            errors.append(f"{server}: {str(exc)}")
+
+        except ValueError as exc:
+            errors.append(f"{server}: Invalid response: {str(exc)}")
+
+        time.sleep(2)
+
+    raise RuntimeError(
+        "All OpenStreetMap search servers failed:\n"
+        + "\n".join(errors)
+    )
+
+
 def discover_businesses(city, country, niche="Any", max_results=30):
     """Discover named businesses using OpenStreetMap."""
 
-    if not city.strip() or not country.strip():
-        raise ValueError("City and country are required.")
+    if not city or not city.strip():
+        raise ValueError("City is required.")
+
+    if not country or not country.strip():
+        raise ValueError("Country is required.")
 
     max_results = max(1, min(int(max_results), 50))
 
@@ -93,41 +144,22 @@ def discover_businesses(city, country, niche="Any", max_results=30):
     west = area["west"]
     east = area["east"]
 
+    # Build a smaller, more efficient Overpass query
     tag_queries = "\n".join(
-        f'node["name"]["{tag}"]({south},{west},{north},{east});'
-        f'way["name"]["{tag}"]({south},{west},{north},{east});'
-        f'relation["name"]["{tag}"]({south},{west},{north},{east});'
+        f'nwr["name"]["{tag}"]'
+        f'({south},{west},{north},{east});'
         for tag in BUSINESS_TAGS
     )
 
     query = f"""
-    [out:json][timeout:30];
+    [out:json][timeout:60];
     (
         {tag_queries}
     );
-    out center;
+    out center {max_results};
     """
 
-    response = requests.post(
-        OVERPASS_URL,
-        data={"data": query},
-        headers=HEADERS,
-        timeout=45,
-    )
-
-    if response.status_code != 200:
-        raise RuntimeError(
-            f"Overpass API error {response.status_code}: "
-            f"{response.text[:1000]}"
-        )
-
-    try:
-        elements = response.json().get("elements", [])
-    except ValueError:
-        raise RuntimeError(
-            f"Business search API error. HTTP {response.status_code}: "
-            f"{response.text[:300]}"
-        )
+    elements = search_overpass(query)
 
     businesses = []
     seen = set()
@@ -152,6 +184,7 @@ def discover_businesses(city, country, niche="Any", max_results=30):
         website = (
             tags.get("website")
             or tags.get("contact:website")
+            or tags.get("url")
             or ""
         )
 
