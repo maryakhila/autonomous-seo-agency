@@ -103,12 +103,18 @@ def discover_businesses(city, country, niche="Any", max_results=30):
     out center;
     """
 
-    response = requests.post(
+  response = requests.post(
     OVERPASS_URL,
     data={"data": query},
     headers=HEADERS,
     timeout=45,
 )
+
+if response.status_code != 200:
+    raise RuntimeError(
+        f"Overpass API error {response.status_code}: "
+        f"{response.text[:1000]}"
+    )
 
 if response.status_code != 200:
     raise RuntimeError(
