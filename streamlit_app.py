@@ -1,6 +1,7 @@
-from lead_discovery import discover_businesses
+
 import streamlit as st
 import pandas as pd
+from lead_discovery import discover_businesses
 from datetime import date, timedelta
 
 from database import (
