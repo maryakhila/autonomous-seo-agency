@@ -344,6 +344,70 @@ elif page == "Lead Generation":
         "or verify the live website."
     )
 
+# lead discovery
+elif page == "Automatic Lead Discovery":
+    st.title("Automatic Lead Discovery")
+    st.caption("Discover businesses using free OpenStreetMap data.")
+
+    with st.form("lead_discovery_form"):
+        city = st.text_input("City", placeholder="Example: London")
+        country = st.text_input("Country", placeholder="Example: United Kingdom")
+        niche = st.text_input(
+            "Business Industry",
+            placeholder="Example: Dental Clinic, Restaurant, HVAC"
+        )
+        max_results = st.slider(
+            "Maximum businesses",
+            min_value=1,
+            max_value=50,
+            value=20
+        )
+
+        search_clicked = st.form_submit_button("Find Businesses")
+
+    if search_clicked:
+        if not city.strip() or not country.strip():
+            st.error("Please enter city and country.")
+        else:
+            try:
+                with st.spinner("Finding businesses..."):
+                    businesses = discover_businesses(
+                        city=city,
+                        country=country,
+                        niche=niche or "Any",
+                        max_results=max_results,
+                    )
+
+                st.session_state["discovered_businesses"] = businesses
+
+            except Exception as exc:
+                st.error(f"Discovery failed: {exc}")
+
+    businesses = st.session_state.get(
+        "discovered_businesses", []
+    )
+
+    if businesses:
+        st.success(f"Found {len(businesses)} businesses.")
+
+        st.dataframe(
+            businesses,
+            use_container_width=True
+        )
+
+        csv_data = pd.DataFrame(businesses).to_csv(
+            index=False
+        ).encode("utf-8")
+
+        st.download_button(
+            "Download CSV",
+            data=csv_data,
+            file_name="discovered_businesses.csv",
+            mime="text/csv",
+        )
+
+    elif search_clicked:
+        st.info("No businesses found. Try another location or industry.")
 
 # =====================================================
 # WEBSITE SEO AUDIT
